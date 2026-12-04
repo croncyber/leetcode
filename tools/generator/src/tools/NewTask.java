@@ -29,7 +29,9 @@ import java.util.stream.Collectors;
  *
  * Options: {@code --force} overwrites existing files, {@code --readme-only} skips the Java file,
  * {@code --plugin-content <TempFilePath>} also writes the README as the LeetCode Editor plugin's
- * Content tab file (or set LEETCODE_PLUGIN_DIR), {@code --plugin-file-name <name>} overrides its name.
+ * Content tab file, {@code --plugin-file-name <name>} overrides its name. Without that option the
+ * TempFilePath is found in {@code src} (the folder holding {@code leetcode/editor/en}),
+ * else taken from LEETCODE_PLUGIN_DIR.
  */
 public final class NewTask {
 
@@ -47,7 +49,7 @@ public final class NewTask {
         List<String> positional = new ArrayList<>();
         boolean force = false;
         boolean readmeOnly = false;
-        String pluginDir = System.getenv("LEETCODE_PLUGIN_DIR");
+        String pluginDir = null;
         String pluginFileName = null;
         for (int i = 0; i < args.length; i++) {
             switch (args[i]) {
@@ -57,6 +59,11 @@ public final class NewTask {
                 case "--plugin-file-name" -> pluginFileName = optionValue(args, ++i, "--plugin-file-name");
                 default -> positional.add(args[i]);
             }
+        }
+        if (pluginDir == null) {
+            pluginDir = findPluginDir(Path.of("src"))
+                    .map(Path::toString)
+                    .orElse(System.getenv("LEETCODE_PLUGIN_DIR"));
         }
         boolean hasPluginDir = pluginDir != null && !pluginDir.isBlank();
         if (positional.size() != 2 && !(positional.size() == 1 && hasPluginDir)) {
@@ -112,6 +119,23 @@ public final class NewTask {
             return Path.of(System.getProperty("user.home"), path.substring(2));
         }
         return Path.of(path);
+    }
+
+    /**
+     * The plugin's TempFilePath inside this project: the folder that holds the
+     * {@code leetcode/editor/en} folder the plugin creates, e.g. {@code src/com/croncyber}.
+     */
+    static java.util.Optional<Path> findPluginDir(Path root) throws java.io.IOException {
+        if (!Files.isDirectory(root)) {
+            return java.util.Optional.empty();
+        }
+        try (var paths = Files.walk(root, 12)) {
+            return paths.filter(Files::isDirectory)
+                    .filter(p -> p.endsWith(Path.of("leetcode", "editor", "en")))
+                    .map(p -> p.getParent().getParent().getParent())
+                    .sorted()
+                    .findFirst();
+        }
     }
 
     private static String optionValue(String[] args, int i, String option) {
