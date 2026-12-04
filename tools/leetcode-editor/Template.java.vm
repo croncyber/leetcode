@@ -1,0 +1,16 @@
+package com.croncyber.leetcode.editor.en;
+
+/**
+ * <h2>${question.frontendQuestionId}. ${question.title}</h2>
+ * <p>#if($question.level == 1)<b style="color:#00b8a3">Easy</b>#elseif($question.level == 2)<b style="color:#ffc01e">Medium</b>#elseif($question.level == 3)<b style="color:#ff375f">Hard</b>#end
+ * &nbsp;·&nbsp; <a href="https://leetcode.com/problems/${question.titleSlug}/">leetcode.com/problems/${question.titleSlug}</a></p>
+ *
+ * ${question.content}
+ */
+public class $!velocityTool.camelCaseName(${question.titleSlug}) {
+    public static void main(String[] args) {
+        Solution solution = new $!velocityTool.camelCaseName(${question.titleSlug})().new Solution();
+    }
+
+    ${question.code}
+}
