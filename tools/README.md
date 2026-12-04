@@ -24,24 +24,47 @@ Existing files are skipped; add `--force` to overwrite them, `--readme-only` to 
 The code is in `generator/src/tools/` (separate Gradle source set, so lc-sdk is not on the
 solutions' classpath).
 
-## Content tab of the LeetCode Editor plugin
+## Content tab of the LeetCode Editor plugin (Pro and free)
 
-The plugin's **Content** tab has no template: it shows the Markdown file
-`<TempFilePath>/leetcode/editor/en/doc/content/<FileName>.md`, which the plugin writes once
-(LeetCode's HTML plus Related Topics and 👍/👎) and never overwrites.
-`--plugin-content` writes the README there instead, so the Content tab looks like the README:
+Neither plugin has a template for the **Content** tab (in Pro, *Custom → Content* only has
+FileName). The tab shows a Markdown file the plugin writes once and never overwrites:
 
-```bash
-./gradlew newTask --args="two-sum src/challenge/week3/task1 --plugin-content /Users/you/IdeaProjects/leetcode-question/src/main/java/com/croncyber"
+```
+<TempFilePath>/leetcode/editor/en/doc/content/<Content FileName>.md
 ```
 
-- `<TempFilePath>` is the **TempFilePath** from the plugin's Basic settings.
-- The task folder is optional: `--args="two-sum --plugin-content <TempFilePath>"` writes only the Content file.
-- Set `LEETCODE_PLUGIN_DIR=<TempFilePath>` in your shell to skip the option every time.
-- `<FileName>` is computed like the plugin's `$!velocityTool.camelCaseName(${question.titleSlug})`
-  (`two-sum` → `TwoSum`). If your FileName setting differs, pass `--plugin-file-name <name>`.
-- Run it before opening the problem in the plugin, or add `--force` to replace a file the plugin
-  already wrote, then reopen the problem.
+`newTask --plugin-content` writes the README to that file, so the Content tab shows the README
+layout (number, difficulty badge, topic tags, examples in code blocks, no 👍/👎).
+
+### One-time setup
+
+1. In the plugin: *Settings → Tools → LeetCode Plugin (Pro) → Custom → Content → FileName*:
+   ```
+   $!velocityTool.camelCaseName(${question.titleSlug})
+   ```
+   so the file is `TwoSum.md`, the name the generator uses.
+2. Copy **TempFilePath** from the plugin's *Basic* settings and add it to `~/.zshrc`
+   (then open a new terminal):
+   ```bash
+   export LEETCODE_PLUGIN_DIR=/Users/you/IdeaProjects/leetcode-question/src/main/java/com/croncyber
+   ```
+
+### For each problem
+
+Run in this repository (not in the plugin's project), **before** opening the problem in the plugin:
+
+```bash
+./gradlew newTask --args="two-sum"
+```
+
+It prints the full path of the file it wrote. For a problem the plugin has already opened,
+add `--force`, then close and reopen the problem. With a task folder
+(`--args="two-sum src/challenge/week3/task1"`) it also writes the README, Java stub and test here.
+
+- `--plugin-content <TempFilePath>` instead of `LEETCODE_PLUGIN_DIR`; `~` is allowed.
+- The folders `leetcode/editor/en/doc/content` are created when missing; TempFilePath itself must
+  exist (a typo stops with an error).
+- `--plugin-file-name <name>` if the Content FileName setting is something else.
 
 ## LeetCode Editor plugin template (for the IDE)
 

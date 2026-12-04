@@ -69,7 +69,7 @@ public final class NewTask {
         Map<Path, String> files = new LinkedHashMap<>();
 
         if (positional.size() == 2) {
-            Path taskDir = Path.of(positional.get(1));
+            Path taskDir = expandHome(positional.get(1));
             files.put(taskDir.resolve("README.md"), readme(question));
             if (!readmeOnly) {
                 String name = stubClassName(question);
@@ -82,8 +82,14 @@ public final class NewTask {
             }
         }
         if (hasPluginDir) {
+            Path tempFilePath = expandHome(pluginDir.strip());
+            if (!Files.isDirectory(tempFilePath)) {
+                System.err.println("TempFilePath does not exist: " + tempFilePath.toAbsolutePath()
+                        + "\nUse the TempFilePath from the plugin's Basic settings.");
+                System.exit(2);
+            }
             String name = pluginFileName != null ? pluginFileName : pluginCamelCase(question.getTitleSlug());
-            files.put(pluginContentFile(Path.of(pluginDir), name), readme(question));
+            files.put(pluginContentFile(tempFilePath, name), readme(question));
         }
 
         for (Map.Entry<Path, String> file : files.entrySet()) {
@@ -95,6 +101,17 @@ public final class NewTask {
             Files.writeString(file.getKey(), file.getValue(), StandardCharsets.UTF_8);
             System.out.println("write " + display(file.getKey()));
         }
+    }
+
+    /** "~" and "~/..." mean the home folder; Gradle passes them to the program unexpanded. */
+    static Path expandHome(String path) {
+        if (path.equals("~")) {
+            return Path.of(System.getProperty("user.home"));
+        }
+        if (path.startsWith("~/")) {
+            return Path.of(System.getProperty("user.home"), path.substring(2));
+        }
+        return Path.of(path);
     }
 
     private static String optionValue(String[] args, int i, String option) {
