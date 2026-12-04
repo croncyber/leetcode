@@ -24,24 +24,19 @@ Existing files are skipped; add `--force` to overwrite them, `--readme-only` to 
 The code is in `generator/src/tools/` (separate Gradle source set, so lc-sdk is not on the
 solutions' classpath).
 
-## Content tab of the LeetCode Editor plugin
+## Content tab of LeetCode Editor Pro
 
-The plugin's **Content** tab has no template: it shows the Markdown file
-`<TempFilePath>/leetcode/editor/en/doc/content/<FileName>.md`, which the plugin writes once
-(LeetCode's HTML plus Related Topics and 👍/👎) and never overwrites.
-`--plugin-content` writes the README there instead, so the Content tab looks like the README:
+LeetCode Editor **Pro** has its own template for the Content tab:
+*Settings → Tools → LeetCode Plugin Pro → Custom → Content → Template*.
+Paste `leetcode-editor/Content.md.vm` there. It shows the number and title, a coloured
+difficulty pill, the topic tags in one line, and the description without the 👍/👎 line.
+If the plugin does not pass topic tags to templates, the tags line is left out and the
+plugin's own "Related Topics" block stays. Use **Preview** in the settings to check it, then
+reopen a problem whose Content file does not exist yet (the plugin does not rewrite it).
 
-```bash
-./gradlew newTask --args="two-sum src/challenge/week3/task1 --plugin-content /Users/you/IdeaProjects/leetcode-question/src/main/java/com/croncyber"
-```
-
-- `<TempFilePath>` is the **TempFilePath** from the plugin's Basic settings.
-- The task folder is optional: `--args="two-sum --plugin-content <TempFilePath>"` writes only the Content file.
-- Set `LEETCODE_PLUGIN_DIR=<TempFilePath>` in your shell to skip the option every time.
-- `<FileName>` is computed like the plugin's `$!velocityTool.camelCaseName(${question.titleSlug})`
-  (`two-sum` → `TwoSum`). If your FileName setting differs, pass `--plugin-file-name <name>`.
-- Run it before opening the problem in the plugin, or add `--force` to replace a file the plugin
-  already wrote, then reopen the problem.
+The free plugin has no Content template; there, `newTask --plugin-content <TempFilePath>`
+writes the README to `<TempFilePath>/leetcode/editor/en/doc/content/<FileName>.md`, the file
+its Content tab shows (`LEETCODE_PLUGIN_DIR` sets the path; `--plugin-file-name` overrides the name).
 
 ## LeetCode Editor plugin template (for the IDE)
 

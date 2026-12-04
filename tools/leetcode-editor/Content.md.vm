@@ -1,0 +1,12 @@
+<h2>${question.frontendQuestionId}. ${question.title}</h2>
+
+#set($body = $question.content.replaceAll("<div><li>👍[^<]*</li><li>👎[^<]*</li></div>", ""))
+#if($question.level == 1)#set($levelName = "Easy")#set($levelColor = "#00b8a3")#set($levelBg = "rgba(0,184,163,.15)")#elseif($question.level == 2)#set($levelName = "Medium")#set($levelColor = "#ffc01e")#set($levelBg = "rgba(255,192,30,.15)")#elseif($question.level == 3)#set($levelName = "Hard")#set($levelColor = "#ff375f")#set($levelBg = "rgba(255,55,95,.15)")#else#set($levelName = "")#end
+#set($tags = "")
+#if($question.topicTags && $question.topicTags.size() > 0)
+#foreach($t in $question.topicTags)#if($tags != "")#set($tags = "$tags &middot; ")#end#set($tags = "$tags$t.name")#end
+#set($body = $body.replaceAll("<div><div>Related Topics</div><div>.*?</div></div>(<br>)?", ""))
+#end
+<p>#if($levelName != "")<span style="color:${levelColor};background:${levelBg};border-radius:12px;padding:2px 10px;font-weight:600;">${levelName}</span>#end#if($tags != "") &nbsp; <span style="opacity:.7;">${tags}</span>#end</p>
+
+$body
