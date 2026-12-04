@@ -15,6 +15,11 @@ stub in the package that matches the folder. It needs JDK 17 or newer.
 ./gradlew newTask --args="https://leetcode.com/problems/two-sum/ src/challenge/week2/task1"
 ```
 
+It also creates `test/<package>/<Name>Test.java`: a JUnit test skeleton, disabled until you
+write the examples from the README into it. Problems with linked lists or trees get
+`common.ListNode` / `common.TreeNode` (`src/common/`), which have `ListNode.of(1, 2, 3)` and
+`TreeNode.of(1, 2, null, 3)` helpers for tests.
+
 Existing files are skipped; add `--force` to overwrite them, `--readme-only` to skip the Java file.
 The code is in `generator/src/tools/` (separate Gradle source set, so lc-sdk is not on the
 solutions' classpath).
