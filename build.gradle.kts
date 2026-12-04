@@ -40,6 +40,7 @@ dependencies {
 
     generatorImplementation("com.shuzijun:lc-sdk:0.0.4-rc.5")
     generatorImplementation("org.jsoup:jsoup:1.21.2")
+    generatorImplementation("com.anthropic:anthropic-java:3.17.0")
 }
 
 tasks.test {

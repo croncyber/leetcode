@@ -50,6 +50,7 @@ public final class NewTask {
         boolean force = false;
         boolean readmeOnly = false;
         boolean all = false;
+        boolean uk = false;
         String pluginDir = null;
         String pluginFileName = null;
         for (int i = 0; i < args.length; i++) {
@@ -57,6 +58,7 @@ public final class NewTask {
                 case "--force" -> force = true;
                 case "--readme-only" -> readmeOnly = true;
                 case "--all" -> all = true;
+                case "--uk" -> uk = true;
                 case "--plugin-content" -> pluginDir = optionValue(args, ++i, "--plugin-content");
                 case "--plugin-file-name" -> pluginFileName = optionValue(args, ++i, "--plugin-file-name");
                 default -> positional.add(args[i]);
@@ -67,12 +69,16 @@ public final class NewTask {
                 : positional.size() != 2 && !(positional.size() == 1 && tempFilePath != null);
         if (usage) {
             System.err.println("Usage: ./gradlew newTask --args=\"<slug-or-url> [<task-dir>] [--force] [--readme-only]"
-                    + " [--plugin-content <TempFilePath>] [--plugin-file-name <name>]\"\n"
+                    + " [--uk] [--plugin-content <TempFilePath>] [--plugin-file-name <name>]\"\n"
                     + "       ./gradlew newTask --args=\"--all [--force] [--plugin-content <TempFilePath>]\"");
             if (tempFilePath == null && positional.size() <= 1) {
                 System.err.println("The plugin's TempFilePath was not found: open the plugin settings once"
                         + " (Settings -> Tools -> LeetCode Plugin) and press OK, or pass --plugin-content.");
             }
+            System.exit(2);
+        }
+        if (all && uk) {
+            System.err.println("--uk translates one problem at a time; --all already uses every saved translation.");
             System.exit(2);
         }
         if (all) {
@@ -81,6 +87,9 @@ public final class NewTask {
         }
 
         Question question = fetch(parseSlug(positional.get(0)));
+        if (uk) {
+            translate(question);
+        }
         Map<Path, String> files = new LinkedHashMap<>();
 
         if (positional.size() == 2) {
@@ -105,7 +114,8 @@ public final class NewTask {
 
         for (Map.Entry<Path, String> file : files.entrySet()) {
             // the plugin's own Content file is always replaced; our files only with --force
-            boolean replaceable = file.getKey().equals(contentFile) && !isOurContent(file.getKey());
+            // (and after --uk, so the new translation shows up)
+            boolean replaceable = file.getKey().equals(contentFile) && (uk || !isOurContent(file.getKey()));
             if (Files.exists(file.getKey()) && !force && !replaceable) {
                 System.out.println("skip  " + display(file.getKey()) + " (exists, use --force to overwrite)");
                 continue;
@@ -174,7 +184,9 @@ public final class NewTask {
         for (var view : views) {
             if (view.isPaidOnly()) {
                 premium++;
-            } else if (force || !isOurContent(pluginContentFile(tempFilePath, pluginCamelCase(view.getTitleSlug())))) {
+            } else if (force || !isOurContent(pluginContentFile(tempFilePath, pluginCamelCase(view.getTitleSlug())))
+                    || needsTranslation(pluginContentFile(tempFilePath, pluginCamelCase(view.getTitleSlug())),
+                            view.getTitleSlug())) {
                 slugs.add(view.getTitleSlug());
             } else {
                 done++;
@@ -320,12 +332,71 @@ public final class NewTask {
         String tags = topicTags.stream()
                 .map(t -> "`" + t.getName() + "`")
                 .collect(Collectors.joining(" · "));
+        String badgeLine = tags.isEmpty() ? badge : badge + " &nbsp; " + tags;
+        String english = description(q);
+        String title = "# " + q.getFrontendQuestionId() + ". " + q.getTitle();
 
-        List<String> parts = new ArrayList<>();
-        parts.add("# " + q.getFrontendQuestionId() + ". " + q.getTitle());
-        parts.add(tags.isEmpty() ? badge : badge + " &nbsp; " + tags);
-        parts.addAll(HtmlToMarkdown.convert(q.getContent()));
-        return String.join("\n\n", parts) + "\n";
+        String uk = savedTranslation(q.getTitleSlug());
+        if (uk == null) {
+            return title + "\n\n" + badgeLine + "\n\n" + english + "\n";
+        }
+        // Ukrainian first, the English original folded below it
+        String ukTitle = uk.lines().findFirst().orElse("").replaceFirst("^#\\s*", "").strip();
+        String ukBody = uk.substring(uk.indexOf('\n') + 1).strip();
+        return title + (ukTitle.isEmpty() ? "" : " · " + ukTitle) + "\n\n" + badgeLine + "\n\n" + ukBody
+                + "\n\n<details>\n<summary>English</summary>\n\n" + english + "\n\n</details>\n";
+    }
+
+    /** The description as Markdown (without title and badges). */
+    static String description(Question q) {
+        return String.join("\n\n", HtmlToMarkdown.convert(q.getContent()));
+    }
+
+    // -- Ukrainian translations ---------------------------------------------------
+
+    /** Saved translation of a problem: tools/translations/uk/<Name>.md ("# <title>" + description). */
+    static Path translationFile(String slug) {
+        return Path.of("tools", "translations", "uk", pluginCamelCase(slug) + ".md");
+    }
+
+    static String savedTranslation(String slug) {
+        try {
+            Path file = translationFile(slug);
+            return Files.exists(file) ? Files.readString(file, StandardCharsets.UTF_8) : null;
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    /** True if the problem has a translation that the Content file does not show yet. */
+    static boolean needsTranslation(Path contentFile, String slug) throws IOException {
+        return Files.exists(translationFile(slug))
+                && (!Files.exists(contentFile) || !Files.readString(contentFile, StandardCharsets.UTF_8).contains("<details>"));
+    }
+
+    /** Translates the problem with Claude unless a translation is already saved. */
+    static void translate(Question q) throws IOException {
+        Path file = translationFile(q.getTitleSlug());
+        if (Files.exists(file)) {
+            System.out.println("skip  " + display(file) + " (translation exists; delete it to translate again)");
+            return;
+        }
+        System.out.println("translating to Ukrainian with Claude ...");
+        String uk;
+        try {
+            uk = Translator.toUkrainian(q.getTitle(), description(q));
+        } catch (com.anthropic.errors.UnauthorizedException | com.anthropic.errors.PermissionDeniedException e) {
+            System.err.println("No Claude API access: run `ant auth login`, or set ANTHROPIC_API_KEY. (" + e.getMessage() + ")");
+            System.exit(2);
+            return;
+        } catch (com.anthropic.errors.AnthropicServiceException e) {
+            System.err.println("Claude API error, try again later: " + e.getMessage());
+            System.exit(2);
+            return;
+        }
+        Files.createDirectories(file.getParent());
+        Files.writeString(file, uk, StandardCharsets.UTF_8);
+        System.out.println("write " + display(file));
     }
 
     static String className(String title) {

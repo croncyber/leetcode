@@ -130,8 +130,32 @@ final class HtmlToMarkdown {
 
     private void wrap(Element el, String marker) {
         line.append(marker);
+        int start = line.length();
         children(el);
-        line.append(marker);
+        if (line.length() < start) {             // a block inside the element flushed the line
+            line.append(marker);
+            return;
+        }
+        // "**Note: **" is not bold in Markdown: move spaces at the edges outside the markers
+        int lead = 0;
+        while (start + lead < line.length() && isSpace(line.charAt(start + lead))) {
+            lead++;
+        }
+        line.delete(start, start + lead);
+        int end = line.length();
+        while (end > start && isSpace(line.charAt(end - 1))) {
+            end--;
+        }
+        String trailing = line.substring(end);
+        line.setLength(end);
+        line.append(marker).append(trailing);
+        if (lead > 0) {
+            line.insert(start - marker.length(), " ");
+        }
+    }
+
+    private static boolean isSpace(char c) {
+        return Character.isWhitespace(c) || c == '\u00a0';
     }
 
     private void flush(String prefix) {
@@ -163,7 +187,6 @@ final class HtmlToMarkdown {
         List<Object> example = null;
         for (Object block : blocks) {
             if (block instanceof String s) {
-                s = s.replaceAll("\\*\\*(\\S[^*]*?)\\s+\\*\\*", "**$1** ");
                 Matcher heading = HEADING.matcher(s);
                 if (heading.matches()) {
                     closeExample(example, result);
