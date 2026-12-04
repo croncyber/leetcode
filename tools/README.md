@@ -82,6 +82,23 @@ replaces the plugin's own Content file of that problem (no `--force` needed). Wi
 (`--args="two-sum src/challenge/week3/task1"`) it also writes the README, Java stub and test here.
 `--plugin-file-name <name>` if the Content FileName setting is something else.
 
+### Ukrainian translation
+
+A problem with a translation in `translations/uk/<Name>.md` (`# <Ukrainian title>`, then the
+description) is shown in Ukrainian, with the English original folded under **English** below it.
+This applies to the Content tab and to task READMEs; `--all` picks up new translations by itself.
+
+Two ways to get a translation:
+
+- Ask Claude in chat ("переклади two-sum"): it writes `translations/uk/TwoSum.md` and commits it.
+- Translate with the Claude API yourself (about 5 cents per problem, model `claude-opus-5-5`):
+  ```bash
+  ant auth login   # once; or set ANTHROPIC_API_KEY
+  ./gradlew newTask --args="two-sum --uk"
+  ```
+  The translation is saved to `translations/uk/` (commit it to keep it) and reused next time;
+  delete the file to translate again. Code, data and names in the examples stay as they are.
+
 ## LeetCode Editor plugin template (for the IDE)
 
 `leetcode-editor/Template.java.vm` is a template for
