@@ -43,11 +43,10 @@ layout (number, difficulty badge, topic tags, examples in code blocks, no 👍/�
    $!velocityTool.camelCaseName(${question.titleSlug})
    ```
    so the file is `TwoSum.md`, the name the generator uses.
-2. Copy **TempFilePath** from the plugin's *Basic* settings and add it to `~/.zshrc`
-   (then open a new terminal):
-   ```bash
-   export LEETCODE_PLUGIN_DIR=/Users/you/IdeaProjects/leetcode-question/src/main/java/com/croncyber
-   ```
+2. In *Basic → TempFilePath* point the plugin at this repository, e.g.
+   `/Users/you/IdeaProjects/leetcode/src/com/croncyber`. The plugin then creates
+   `src/com/croncyber/leetcode/editor/en`, and `newTask` finds that folder by itself:
+   no environment variable is needed.
 
 ### For each problem
 
@@ -61,7 +60,8 @@ It prints the full path of the file it wrote. For a problem the plugin has alrea
 add `--force`, then close and reopen the problem. With a task folder
 (`--args="two-sum src/challenge/week3/task1"`) it also writes the README, Java stub and test here.
 
-- `--plugin-content <TempFilePath>` instead of `LEETCODE_PLUGIN_DIR`; `~` is allowed.
+- TempFilePath is looked up as the folder in `src` that holds `leetcode/editor/en`; if there is
+  none, `LEETCODE_PLUGIN_DIR` is used. `--plugin-content <TempFilePath>` overrides both; `~` is allowed.
 - The folders `leetcode/editor/en/doc/content` are created when missing; TempFilePath itself must
   exist (a typo stops with an error).
 - `--plugin-file-name <name>` if the Content FileName setting is something else.
