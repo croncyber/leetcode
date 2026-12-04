@@ -27,7 +27,9 @@ import java.util.stream.Collectors;
  * ./gradlew newTask --args="https://leetcode.com/problems/two-sum/ src/challenge/week2/task1 --force"
  * </pre>
  *
- * Options: {@code --force} overwrites existing files, {@code --readme-only} skips the Java file.
+ * Options: {@code --force} overwrites existing files, {@code --readme-only} skips the Java file,
+ * {@code --plugin-content <TempFilePath>} also writes the README as the LeetCode Editor plugin's
+ * Content tab file (or set LEETCODE_PLUGIN_DIR), {@code --plugin-file-name <name>} overrides its name.
  */
 public final class NewTask {
 
@@ -45,32 +47,43 @@ public final class NewTask {
         List<String> positional = new ArrayList<>();
         boolean force = false;
         boolean readmeOnly = false;
-        for (String arg : args) {
-            switch (arg) {
+        String pluginDir = System.getenv("LEETCODE_PLUGIN_DIR");
+        String pluginFileName = null;
+        for (int i = 0; i < args.length; i++) {
+            switch (args[i]) {
                 case "--force" -> force = true;
                 case "--readme-only" -> readmeOnly = true;
-                default -> positional.add(arg);
+                case "--plugin-content" -> pluginDir = optionValue(args, ++i, "--plugin-content");
+                case "--plugin-file-name" -> pluginFileName = optionValue(args, ++i, "--plugin-file-name");
+                default -> positional.add(args[i]);
             }
         }
-        if (positional.size() != 2) {
-            System.err.println("Usage: ./gradlew newTask --args=\"<slug-or-url> <task-dir> [--force] [--readme-only]\"");
+        boolean hasPluginDir = pluginDir != null && !pluginDir.isBlank();
+        if (positional.size() != 2 && !(positional.size() == 1 && hasPluginDir)) {
+            System.err.println("Usage: ./gradlew newTask --args=\"<slug-or-url> [<task-dir>] [--force] [--readme-only]"
+                    + " [--plugin-content <TempFilePath>] [--plugin-file-name <name>]\"");
             System.exit(2);
         }
 
         Question question = fetch(parseSlug(positional.get(0)));
-        Path taskDir = Path.of(positional.get(1));
-        Files.createDirectories(taskDir);
-
         Map<Path, String> files = new LinkedHashMap<>();
-        files.put(taskDir.resolve("README.md"), readme(question));
-        if (!readmeOnly) {
-            String name = stubClassName(question);
-            files.put(taskDir.resolve(name + ".java"), javaStub(question, name, taskDir));
-            String pkg = packageFor(taskDir);
-            if (pkg != null) {
-                Path testDir = testRoot(taskDir).resolve(pkg.replace('.', '/'));
-                files.put(testDir.resolve(name + "Test.java"), testStub(pkg, name));
+
+        if (positional.size() == 2) {
+            Path taskDir = Path.of(positional.get(1));
+            files.put(taskDir.resolve("README.md"), readme(question));
+            if (!readmeOnly) {
+                String name = stubClassName(question);
+                files.put(taskDir.resolve(name + ".java"), javaStub(question, name, taskDir));
+                String pkg = packageFor(taskDir);
+                if (pkg != null) {
+                    Path testDir = testRoot(taskDir).resolve(pkg.replace('.', '/'));
+                    files.put(testDir.resolve(name + "Test.java"), testStub(pkg, name));
+                }
             }
+        }
+        if (hasPluginDir) {
+            String name = pluginFileName != null ? pluginFileName : pluginCamelCase(question.getTitleSlug());
+            files.put(pluginContentFile(Path.of(pluginDir), name), readme(question));
         }
 
         for (Map.Entry<Path, String> file : files.entrySet()) {
@@ -80,8 +93,53 @@ public final class NewTask {
             }
             Files.createDirectories(file.getKey().getParent());
             Files.writeString(file.getKey(), file.getValue(), StandardCharsets.UTF_8);
-            System.out.println("write " + Path.of("").toAbsolutePath().relativize(file.getKey().toAbsolutePath()));
+            System.out.println("write " + display(file.getKey()));
         }
+    }
+
+    private static String optionValue(String[] args, int i, String option) {
+        if (i >= args.length) {
+            System.err.println(option + " needs a value");
+            System.exit(2);
+        }
+        return args[i];
+    }
+
+    private static Path display(Path path) {
+        Path cwd = Path.of("").toAbsolutePath();
+        Path abs = path.toAbsolutePath().normalize();
+        return abs.startsWith(cwd) ? cwd.relativize(abs) : abs;
+    }
+
+    /**
+     * File the LeetCode Editor plugin shows in its Content tab:
+     * {@code <TempFilePath>/leetcode/editor/en/doc/content/<FileName>.md}.
+     */
+    static Path pluginContentFile(Path tempFilePath, String fileName) {
+        return tempFilePath.resolve("leetcode").resolve("editor").resolve("en")
+                .resolve("doc").resolve("content").resolve(fileName + ".md");
+    }
+
+    private static final String[] DIGITS =
+            {"zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"};
+
+    /** Same result as the plugin's {@code $!velocityTool.camelCaseName(${question.titleSlug})}. */
+    static String pluginCamelCase(String slug) {
+        String s = slug.replace(' ', '_');
+        if (!s.isEmpty() && Character.isDigit(s.charAt(0))) {
+            s = DIGITS[s.charAt(0) - '0'] + "-" + s.substring(1);
+        }
+        StringBuilder out = new StringBuilder();
+        boolean upper = true;
+        for (char ch : s.toCharArray()) {
+            if (ch == '_' || ch == '-') {
+                upper = true;
+            } else {
+                out.append(upper ? Character.toUpperCase(ch) : ch);
+                upper = false;
+            }
+        }
+        return out.toString();
     }
 
     static String parseSlug(String value) {
