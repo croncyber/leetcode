@@ -53,6 +53,10 @@ FileName). The tab shows a Markdown file the plugin writes once and never overwr
 
 Then close and reopen a problem that is already open in the plugin.
 
+With TempFilePath inside this repository (`src/com/croncyber`), `.gitignore` keeps the plugin's
+`leetcode/editor/*/doc/` folder (Content files and other plugin data) out of git; the solutions
+the plugin creates next to it are committed as usual.
+
 ### TempFilePath
 
 `newTask` reads the plugin's **TempFilePath** from the IDE settings
