@@ -115,7 +115,8 @@ public final class NewTask {
         for (Map.Entry<Path, String> file : files.entrySet()) {
             // the plugin's own Content file is always replaced; our files only with --force
             // (and after --uk, so the new translation shows up)
-            boolean replaceable = file.getKey().equals(contentFile) && (uk || !isOurContent(file.getKey()));
+            boolean replaceable = file.getKey().equals(contentFile) && (uk || !isOurContent(file.getKey())
+                    || needsTranslation(file.getKey(), question.getTitleSlug()));
             if (Files.exists(file.getKey()) && !force && !replaceable) {
                 System.out.println("skip  " + display(file.getKey()) + " (exists, use --force to overwrite)");
                 continue;
