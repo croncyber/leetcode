@@ -30,6 +30,11 @@ solutions' classpath).
 *Settings → Tools → leetcode plugin → Custom → Java → Template*
 (FileName stays `$!velocityTool.camelCaseName(${question.titleSlug})`).
 
+The plugin wraps `${question.content}` in its own `/** ... */` comment (with **Multiline** on),
+so the template strips that wrapper and puts the description inside its own Javadoc.
+Keep **Multiline** and **HtmlContent** on.
+
+The template only changes the generated code file, not the plugin's **Content** tab.
 Every generated class gets a Javadoc with the number, title, coloured difficulty,
 a link and the description. Keep **HtmlContent** on: IntelliJ renders that Javadoc
 as formatted HTML in Quick Documentation (F1 on macOS, Ctrl+Q on Windows/Linux)
