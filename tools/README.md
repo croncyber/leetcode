@@ -2,16 +2,22 @@
 
 ## README for a task (for GitHub)
 
-`new_task.py` downloads a problem from LeetCode and writes `README.md` (number,
-difficulty badge, topic tags, description, examples in code blocks) plus a Java stub.
-It needs only Python 3.
+The `newTask` Gradle task downloads a problem from LeetCode with
+[lc-sdk](https://github.com/shuzijun/lc-sdk) and writes `README.md` (number,
+difficulty badge, topic tags, description, examples in code blocks) plus a Java
+stub in the package that matches the folder. It needs JDK 17 or newer.
 
 ```bash
-python3 tools/new_task.py two-sum src/challenge/week2/task1
-python3 tools/new_task.py https://leetcode.com/problems/two-sum/ src/challenge/week2/task1
+./gradlew newTask --args="two-sum src/challenge/week2/task1"
 ```
 
-Existing files are skipped; `--force` overwrites them, `--readme-only` skips the Java file.
+```bash
+./gradlew newTask --args="https://leetcode.com/problems/two-sum/ src/challenge/week2/task1"
+```
+
+Existing files are skipped; add `--force` to overwrite them, `--readme-only` to skip the Java file.
+The code is in `generator/src/tools/` (separate Gradle source set, so lc-sdk is not on the
+solutions' classpath).
 
 ## LeetCode Editor plugin template (for the IDE)
 
@@ -23,4 +29,6 @@ Every generated class gets a Javadoc with the number, title, coloured difficulty
 a link and the description. Keep **HtmlContent** on: IntelliJ renders that Javadoc
 as formatted HTML in Quick Documentation (F1 on macOS, Ctrl+Q on Windows/Linux)
 and in reader mode.
-The plugin passes no topic tags to templates, so the Javadoc has none.
+The template has no topic tags: older plugin versions do not pass them. If your version
+does, this line in the Javadoc adds them (untested):
+`#foreach($t in $question.topicTags)<code>${t.name}</code> #end`

@@ -1,3 +1,5 @@
 /.idea/
 /leetcode.iml
 __pycache__/
+.gradle/
+build/
