@@ -25,7 +25,7 @@ final class HtmlToMarkdown {
 
     private static final Pattern LIST_ITEM = Pattern.compile("^\\s*(- |\\d+\\. )");
     private static final Pattern HEADING =
-            Pattern.compile("\\*\\*\\s*(Example \\d+|Constraints|Note)\\s*:?\\s*\\*\\*\\s*:?");
+            Pattern.compile("\\*\\*\\s*(Example(?: \\d+)?|Constraints|Note)\\s*:?\\s*\\*\\*\\s*:?");
     private static final Pattern CALLOUT = Pattern.compile("^\\*\\*(Follow[- ]?up|Note)\\b");
     private static final Pattern LABEL = Pattern.compile("(Input|Output|Explanation)\\s*:");
 

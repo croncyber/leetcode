@@ -33,8 +33,8 @@ FileName). The tab shows a Markdown file the plugin writes once and never overwr
 <TempFilePath>/leetcode/editor/en/doc/content/<Content FileName>.md
 ```
 
-`newTask --plugin-content` writes the README to that file, so the Content tab shows the README
-layout (number, difficulty badge, topic tags, examples in code blocks, no 👍/👎).
+`newTask` writes the README to that file, so the Content tab shows the README layout
+(number, difficulty badge, topic tags, examples in code blocks, no 👍/👎).
 
 ### One-time setup
 
@@ -43,28 +43,40 @@ layout (number, difficulty badge, topic tags, examples in code blocks, no 👍/�
    $!velocityTool.camelCaseName(${question.titleSlug})
    ```
    so the file is `TwoSum.md`, the name the generator uses.
-2. In *Basic → TempFilePath* point the plugin at this repository, e.g.
-   `/Users/you/IdeaProjects/leetcode/src/com/croncyber`. The plugin then creates
-   `src/com/croncyber/leetcode/editor/en`, and `newTask` finds that folder by itself:
-   no environment variable is needed.
+2. Fill every problem's Content tab once (run in this repository; takes a while, about
+   3,000 free problems; premium ones have no public description and are skipped):
+   ```bash
+   ./gradlew newTask --args="--all"
+   ```
+   Run it again later to add new problems: files already in this layout are skipped, so only
+   new ones and ones the plugin wrote itself are fetched. Failed downloads are listed; rerun to retry.
 
-### For each problem
+Then close and reopen a problem that is already open in the plugin.
 
-Run in this repository (not in the plugin's project), **before** opening the problem in the plugin:
+### TempFilePath
+
+`newTask` reads the plugin's **TempFilePath** from the IDE settings
+(`~/Library/Application Support/JetBrains/<IDE>/options/*leetcode*.xml` on macOS), so it always
+writes where the plugin reads, and prints it:
+
+```
+plugin TempFilePath: /Users/you/IdeaProjects/leetcode-question/src/main/java/com/croncyber  (from .../options/....xml)
+```
+
+If that path is not the one in *Basic → TempFilePath*, press OK in the plugin settings (the IDE
+saves them) and run again. Other sources, in order: `--plugin-content <TempFilePath>` (wins over
+everything; `~` is allowed), the IDE settings, `LEETCODE_PLUGIN_DIR`, a folder in `src` that holds
+`leetcode/editor/en`.
+
+### One problem
 
 ```bash
 ./gradlew newTask --args="two-sum"
 ```
 
-It prints the full path of the file it wrote. For a problem the plugin has already opened,
-add `--force`, then close and reopen the problem. With a task folder
+replaces the plugin's own Content file of that problem (no `--force` needed). With a task folder
 (`--args="two-sum src/challenge/week3/task1"`) it also writes the README, Java stub and test here.
-
-- TempFilePath is looked up as the folder in `src` that holds `leetcode/editor/en`; if there is
-  none, `LEETCODE_PLUGIN_DIR` is used. `--plugin-content <TempFilePath>` overrides both; `~` is allowed.
-- The folders `leetcode/editor/en/doc/content` are created when missing; TempFilePath itself must
-  exist (a typo stops with an error).
-- `--plugin-file-name <name>` if the Content FileName setting is something else.
+`--plugin-file-name <name>` if the Content FileName setting is something else.
 
 ## LeetCode Editor plugin template (for the IDE)
 
