@@ -64,8 +64,13 @@ public final class NewTask {
         Map<Path, String> files = new LinkedHashMap<>();
         files.put(taskDir.resolve("README.md"), readme(question));
         if (!readmeOnly) {
-            String name = className(question.getTitle());
+            String name = stubClassName(question);
             files.put(taskDir.resolve(name + ".java"), javaStub(question, name, taskDir));
+            String pkg = packageFor(taskDir);
+            if (pkg != null) {
+                Path testDir = testRoot(taskDir).resolve(pkg.replace('.', '/'));
+                files.put(testDir.resolve(name + "Test.java"), testStub(pkg, name));
+            }
         }
 
         for (Map.Entry<Path, String> file : files.entrySet()) {
@@ -73,8 +78,9 @@ public final class NewTask {
                 System.out.println("skip  " + file.getKey() + " (exists, use --force to overwrite)");
                 continue;
             }
+            Files.createDirectories(file.getKey().getParent());
             Files.writeString(file.getKey(), file.getValue(), StandardCharsets.UTF_8);
-            System.out.println("write " + file.getKey());
+            System.out.println("write " + Path.of("").toAbsolutePath().relativize(file.getKey().toAbsolutePath()));
         }
     }
 
@@ -122,14 +128,31 @@ public final class NewTask {
         return Character.isLetter(name.charAt(0)) ? name.toString() : "Task" + name;
     }
 
-    static String javaStub(Question q, String name, Path taskDir) {
-        String snippet = q.getCodeSnippets() == null ? null : q.getCodeSnippets().stream()
+    private static String javaSnippet(Question q) {
+        return q.getCodeSnippets() == null ? null : q.getCodeSnippets().stream()
                 .filter(s -> "java".equals(s.getLangSlug()))
                 .map(CodeSnippet::getCode)
                 .filter(Objects::nonNull)
                 .findFirst().orElse(null);
+    }
+
+    /**
+     * Class name for the stub: named after the problem when LeetCode uses "Solution",
+     * otherwise LeetCode's own name (design problems such as MinStack, whose constructor has that name).
+     */
+    static String stubClassName(Question q) {
+        String snippet = javaSnippet(q);
+        Matcher m = Pattern.compile("(?m)^class (\\w+)").matcher(snippet == null ? "" : snippet);
+        if (m.find() && !m.group(1).equals("Solution")) {
+            return m.group(1);
+        }
+        return className(q.getTitle());
+    }
+
+    static String javaStub(Question q, String name, Path taskDir) {
+        String snippet = javaSnippet(q);
         String code = snippet == null ? "class Solution {\n\n}" : snippet;
-        code = code.replaceFirst("(?m)^class Solution\\b", "public class " + name);
+        code = code.replaceFirst("(?m)^class \\w+\\b", "public class " + name);
         code = addDefaultReturns(code);
 
         StringBuilder out = new StringBuilder();
@@ -137,8 +160,17 @@ public final class NewTask {
         if (pkg != null) {
             out.append("package ").append(pkg).append(";\n\n");
         }
+        List<String> imports = new ArrayList<>();
+        for (String type : List.of("ListNode", "TreeNode")) {
+            if (Pattern.compile("\\b" + type + "\\b").matcher(code).find()) {
+                imports.add("import common." + type + ";\n");
+            }
+        }
         if (Pattern.compile("\\b(List|Map|Set|Queue|Deque|ArrayList|HashMap|HashSet)\\b").matcher(code).find()) {
-            out.append("import java.util.*;\n\n");
+            imports.add("import java.util.*;\n");
+        }
+        if (!imports.isEmpty()) {
+            out.append(String.join("", imports)).append("\n");
         }
         return out.append(code.stripTrailing()).append("\n").toString();
     }
@@ -146,26 +178,47 @@ public final class NewTask {
     /** LeetCode stubs have empty bodies; add a default return so the project compiles. */
     static String addDefaultReturns(String code) {
         Pattern method = Pattern.compile(
-                "(?m)^(\\s*)public\\s+([\\w<>\\[\\],. ?]+?)\\s+\\w+\\s*\\([^)]*\\)\\s*\\{\\s*\\n\\s*\\n?(\\s*)}");
+                "(?m)^([ \\t]*)(public\\s+(?:static\\s+)?([\\w<>\\[\\],.? ]+?)\\s+\\w+\\s*\\([^)]*\\)\\s*)\\{\\s*}");
         Matcher m = method.matcher(code);
         StringBuilder out = new StringBuilder();
         while (m.find()) {
-            String type = m.group(2).strip();
-            String value = switch (type) {
+            String indent = m.group(1);
+            String value = switch (m.group(3).strip()) {
                 case "void" -> null;
                 case "int", "long", "short", "byte", "double", "float" -> "0";
                 case "boolean" -> "false";
                 case "char" -> "' '";
                 default -> "null";
             };
-            String whole = m.group();
-            String replaced = value == null ? whole
-                    : whole.substring(0, whole.indexOf('{') + 1) + "\n"
-                    + m.group(1) + "    return " + value + ";\n" + m.group(1) + "}";
-            m.appendReplacement(out, Matcher.quoteReplacement(replaced));
+            String body = value == null ? "\n" : indent + "    return " + value + ";\n";
+            m.appendReplacement(out, Matcher.quoteReplacement(
+                    indent + m.group(2).stripTrailing() + " {\n" + body + indent + "}"));
         }
         m.appendTail(out);
         return out.toString();
+    }
+
+    /** Test class skeleton; disabled until the checks from README.md are written. */
+    static String testStub(String pkg, String name) {
+        return "package " + pkg + ";\n\n"
+                + "import org.junit.jupiter.api.Disabled;\n"
+                + "import org.junit.jupiter.api.Test;\n\n"
+                + "import static org.junit.jupiter.api.Assertions.*;\n\n"
+                + "class " + name + "Test {\n\n"
+                + "    @Test\n"
+                + "    @Disabled(\"TODO: add the examples from README.md\")\n"
+                + "    void examples() {\n"
+                + "    }\n"
+                + "}\n";
+    }
+
+    /** "test" folder next to the "src" folder that holds the task. */
+    static Path testRoot(Path taskDir) {
+        Path path = taskDir.toAbsolutePath().normalize();
+        while (path != null && !path.getFileName().toString().equals("src")) {
+            path = path.getParent();
+        }
+        return path.resolveSibling("test");
     }
 
     /** Package from the folder path under "src", e.g. src/challenge/week2/task1 -> challenge.week2.task1. */
